@@ -1,0 +1,82 @@
+services:
+
+  # attacker:
+  #   build: ./attacker
+  #   container_name: attacker
+  #   depends_on:
+  #     - nginx
+  #   environment:
+  #     - TARGET_HOST=nginx_server
+  #   networks:
+  #     - monitoring
+
+
+  nginx:
+    image: nginx:latest
+    container_name: nginx_server
+    ports:
+      - "80:80"
+    volumes:
+      - ./shared_logs:/var/log/nginx
+      - ./shared_logs/blocked_ips.conf:/etc/nginx/blocked_ips.conf
+      - ./shared_logs/honeypot_ips.conf:/etc/nginx/honeypot_ips.conf
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - honeypot
+    networks:
+      - monitoring
+
+
+  detector:
+    build: ./detector
+    container_name: detector
+    user: root
+    volumes:
+      - ./shared_logs:/var/log/nginx
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - DISCORD_WEBHOOK=${DISCORD_WEBHOOK}
+    depends_on:
+      - nginx
+      - honeypot
+    networks:
+      - monitoring
+
+
+  honeypot:
+    build: ./honeypot
+    container_name: honeypot
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./shared_logs/honeypot:/var/log/honeypot
+    networks:
+      - monitoring
+
+
+  assistant:
+    build: ./assistant
+    container_name: security_dashboard
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./shared_logs:/var/log/nginx
+      - ./shared_logs/honeypot:/var/log/honeypot
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - LOG_FILE=/var/log/nginx/access.log
+      - BLOCKLIST_FILE=/var/log/nginx/blocked_ips.conf
+      - HONEYPOT_IPS_FILE=/var/log/nginx/honeypot_ips.conf
+      - HONEYPOT_LOG=/var/log/honeypot/honeypot.log
+      - NGINX_CONTAINER=nginx_server
+    depends_on:
+      - nginx
+      - honeypot
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    driver: bridge

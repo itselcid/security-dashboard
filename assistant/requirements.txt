@@ -1,0 +1,8 @@
+fastapi==0.109.0
+uvicorn==0.27.0
+docker==7.0.0
+google-generativeai==0.3.2
+python-multipart==0.0.6
+pytest==8.0.0
+hypothesis==6.92.0
+hypothesis==6.92.0
